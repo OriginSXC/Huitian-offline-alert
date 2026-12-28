@@ -54,7 +54,7 @@ QQ 号 123456789 已恢复在线，共离线约 26 分钟。
 | | TRSS-Yunzai | Miao-Yunzai |
 |---|---|---|
 | **监控哪些账号** | 连着的所有账号，见下表 | 用 **icqq** 登录的 QQ |
-| **怎么提醒** | 另一个在线账号私聊（推荐 [QQ 官方机器人](https://github.com/TimeRainStarSky/Yunzai-QQBot-Plugin)），或推送 | Server酱 / IYUU / 飞书推送 |
+| **怎么提醒** | 另一个在线账号私聊（推荐 [QQ 官方机器人](https://bot.q.qq.com/wiki/)），或推送 | Server酱 / IYUU / 飞书推送 |
 
 TRSS-Yunzai 上不同账号能发现的情况不一样：
 
