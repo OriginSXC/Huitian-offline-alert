@@ -1,0 +1,24 @@
+# ============ QQ 掉线提醒 - 默认配置 ============
+# 首次启动会复制成同目录 config.yaml，请改 config.yaml（或用锅巴面板），不要改本文件
+# 所有选项改完即时生效，不用重启
+
+# 总开关
+enable: true
+
+# 检查
+check:
+  interval_min: 2       # 每隔几分钟检查一次
+  alert_after_min: 5    # 连续离线满几分钟才提醒，避开重启后的正常登录时间
+  repeat_hours: 6       # 一直没恢复时，每隔几小时再提醒一次；0 = 只提醒一次
+  recover_notice: true  # 恢复在线后也发一条
+
+# 被监控的 QQ：OneBot v11 正向 WebSocket（NapCat / Snowluma / LLOneBot 等）
+onebot:
+  url: ''               # 如 ws://127.0.0.1:3001；留空则自动读取 napcat-adapter 的地址和令牌
+  token: ''             # 填了 url 才会用到
+
+# 提醒发给谁
+notify:
+  bot: ''               # 用哪个账号发；留空则自动用已连接的 QQ 官方机器人。不能填被监控的 QQ
+  users: []             # 收提醒的用户 ID（官方机器人是 openid）；留空则发给该账号的主人
+  login_hint: '请重新登录 QQ。'  # 提醒末尾附带的话。官方机器人可能拦截网址，建议不写链接

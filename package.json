@@ -1,0 +1,17 @@
+{
+  "name": "huitian-alert",
+  "version": "1.0.0",
+  "description": "TRSS-Yunzai QQ 掉线提醒：QQ 号登录失效时，由另一个账号（如 QQ 官方机器人）私聊主人",
+  "main": "index.js",
+  "type": "module",
+  "license": "MIT",
+  "author": "OriginSXC",
+  "scripts": {
+    "test": "node test/alert.test.mjs"
+  },
+  "dependencies": {
+    "lodash": "^4.17.21",
+    "ws": "^8.18.0",
+    "yaml": "^2.9.0"
+  }
+}

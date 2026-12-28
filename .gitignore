@@ -1,0 +1,7 @@
+# 用户配置（首次启动从 default.yaml 自动生成，里面有令牌和账号）
+config/config.yaml
+node_modules/
+*.log
+.DS_Store
+.vscode/
+.idea/
