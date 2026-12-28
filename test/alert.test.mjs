@@ -4,6 +4,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { createRequire } from "node:module"
+import { EventEmitter } from "node:events"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const src = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -88,7 +89,7 @@ await T("关闭恢复通知", async () => { Config.update([[["check", "recover_n
 await T("云崽停过后重新计时", async () => { mode = "kicked"; await tick(1); now += 3600e3; await tick(2); assert.equal(sent.length, 0) })
 await T("指定账号和多个接收人", async () => { Bot.other = official; Config.update([[["notify", "bot"], "other"], [["notify", "users"], ["a", "b"]]]); await say("test"); assert.deepEqual(sent.map(i => i[0]), ["a", "b"]) })
 await T("指令", async () => {
-  assert.match(await say("status"), /QQ 号 111：在线\n提醒账号：official，接收人 1 个/)
+  assert.match(await say("status"), /QQ 号 111：在线\n提醒方式：账号 official 私聊 1 人/)
   assert.match(await say("test"), /已发出/); sendOk = false; assert.match(await say("test"), /没发出去/)
   Bot.uin = [QQ]; assert.match(await say("test"), /没有可用的提醒账号/)
   assert.ok(p.rule.every(r => r.permission === "master"))
@@ -109,5 +110,72 @@ await T("锅巴保存：只写改动、拒绝错误值、保留注释", async ()
   Config.update(entries); assert.equal(Config.get("check").interval_min, 3); assert.deepEqual(Config.get("notify").users, ["a"])
   assert.match(fs.readFileSync(path.join(dir, "config/config.yaml"), "utf8"), /# 每隔几分钟检查一次/)
 })
+
+/* ---------------- Miao-Yunzai：Bot 本身就是 icqq 客户端 ---------------- */
+const notice = path.join(root, "config/config/notice.yaml")
+fs.mkdirSync(path.dirname(notice), { recursive: true })
+let calls, reply
+const realFetch = globalThis.fetch
+globalThis.fetch = async (url, o = {}) => {
+  calls.push([String(url), o.body ? JSON.parse(o.body) : null])
+  const r = typeof reply === "function" ? reply(String(url)) : reply
+  if (r instanceof Error) throw r
+  return new Response(JSON.stringify(r), { status: 200 })
+}
+const M = (name, yaml, f) => T(name, async () => {
+  fs.rmSync(napcat)
+  fs.writeFileSync(notice, yaml)
+  calls = []; reply = { code: 0 }
+  const bot = Object.assign(new EventEmitter(), { uin: QQ, online: true, terminate() {}, isOnline() { return this.online } })
+  bot[QQ] = bot
+  bot.pickFriend = () => { throw new Error("掉线的 QQ 不能用来发消息") }
+  globalThis.Bot = bot
+  bot.drop = message => { bot.online = false; bot.emit("system.offline", { message }) }
+  bot.back = () => { bot.online = true; bot.emit("system.online") }
+  try { await f(bot) } finally { fs.rmSync(notice) }
+})
+
+await M("icqq：掉线推送并写明原因，恢复后通知，密钥沿用 notice.yaml", "sct: SCT1key\niyuu:\nfeishu_webhook:\n", async bot => {
+  p.init(); await tick(2); assert.equal(calls.length, 0)
+  bot.drop("你的账号在别处登录。\n如非本人操作请改密"); await tick(5); assert.equal(calls.length, 1)
+  assert.equal(calls[0][0], "https://sctapi.ftqq.com/SCT1key.send")
+  assert.match(calls[0][1].desp, /QQ 号 111 掉线了[\s\S]*原因：你的账号在别处登录。 如非本人操作请改密。/)
+  bot.back(); await tick(2); assert.equal(calls.length, 2); assert.match(calls[1][1].desp, /已恢复在线/)
+  bot.online = false; await tick(5); assert.match(calls[2][1].desp, /原因：icqq 已断开/)
+  assert.equal(bot.listenerCount("system.offline"), 1)
+})
+await M("icqq：短暂断网重连不提醒", "sct: SCT1key\n", async bot => { bot.drop("server is busy"); await tick(2); bot.back(); await tick(5); assert.equal(calls.length, 0) })
+await M("icqq：三种推送同时发，格式正确", "sct: sctp12tabc\niyuu: IYUU1\nfeishu_webhook: https://open.feishu.cn/hook/x\n", async () => {
+  assert.match(await say("status"), /QQ 号 111：在线\n提醒方式：Server酱、IYUU、飞书/)
+  assert.match(await say("test"), /已发出/); assert.equal(calls.length, 3)
+  assert.equal(calls[0][0], "https://12.push.ft07.com/send/sctp12tabc.send")
+  assert.match(calls[1][0], /^https:\/\/iyuu\.cn\/IYUU1\.send\?text=.+&desp=.+/)
+  assert.equal(calls[2][1].msg_type, "text"); assert.match(calls[2][1].content.text, /测试消息/)
+})
+await M("icqq：自己填的密钥优先；推送失败会重试且日志不带密钥", "sct: SCTmiao\n", async bot => {
+  Config.update([[["notify", "sct"], "SCTmine"]])
+  reply = u => u.includes("SCTmine") ? { code: 40001, message: "错误的Key SCTmine" } : { code: 0 }
+  bot.drop("x"); await tick(9); assert.equal(calls.length, 2)
+  reply = Object.assign(new TypeError("fetch failed https://x/SCTmine"), { cause: { code: "ECONNRESET" } }); await tick(5); assert.equal(calls.length, 3)
+  assert.ok(log.some(l => l.includes("错误的Key ***")) && log.some(l => l.includes("ECONNRESET"))); assert.ok(!log.some(l => l.includes("SCTmine")))
+})
+await M("icqq：没有推送渠道时说明原因，掉线的 QQ 不能当提醒账号", "sct:\n", async () => {
+  assert.match(await say("test"), /请填写 Server酱、IYUU 或飞书/)
+  Config.update([[["notify", "bot"], String(QQ)], [["notify", "users"], ["1"]], [["notify", "sct"], "k"]])
+  assert.match(await say("status"), /提醒方式：Server酱\n注意：notify\.bot 不能填被监控的 QQ/)
+})
+await M("icqq：skip_login 不误报；强制方式不匹配时不检查", "sct: k\n", async bot => {
+  bot.uin = 88888; bot.online = false; await tick(9); assert.equal(calls.length, 0)
+  bot.uin = QQ; Config.update([[["monitor"], "onebot"]]); await tick(9); assert.equal(calls.length, 0)
+  Config.update([[["monitor"], "icqq"]]); await tick(5); assert.equal(calls.length, 1)
+})
+await T("TRSS：推送和私聊同时用，提醒账号掉线时仍能推送", async () => {
+  calls = []; reply = { code: 0 }; Config.update([[["notify", "sct"], "k"]]); mode = "kicked"
+  await tick(5); assert.equal(sent.length, 1); assert.equal(calls.length, 1)
+  assert.match(await say("status"), /提醒方式：账号 official 私聊 1 人、Server酱/)
+  Bot.uin = [QQ]; delete Bot.official; assert.match(await say("test"), /已发出/); assert.equal(calls.length, 2)
+  assert.equal(planUpdate({ monitor: "x", "notify.feishu_webhook": "http://x" }).errors.length, 2)
+})
+globalThis.fetch = realFetch
 console.log(`全部通过：${count} 项`)
 process.exit(0)

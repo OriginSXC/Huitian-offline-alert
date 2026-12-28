@@ -19,6 +19,19 @@ const SCHEMAS = [
   num("check.repeat_hours", "重复提醒(小时)", "一直没恢复时隔多久再提醒，0 = 只提醒一次", { min: 0, max: 168 }),
   sw("check.recover_notice", "恢复后通知", "QQ 恢复在线后也发一条"),
   divider("被监控的 QQ"),
+  {
+    field: "monitor",
+    label: "检查方式",
+    bottomHelpMessage: "自动：填了 OneBot 地址用 OneBot，否则 Miao-Yunzai 看 icqq，其余看 napcat-adapter",
+    component: "Select",
+    componentProps: {
+      options: [
+        { label: "自动判断（推荐）", value: "auto" },
+        { label: "icqq（Miao-Yunzai）", value: "icqq" },
+        { label: "OneBot 正向 WebSocket", value: "onebot" },
+      ],
+    },
+  },
   text("onebot.url", "OneBot 地址", "OneBot v11 正向 WebSocket；留空自动读取 napcat-adapter 的地址和令牌", "ws://127.0.0.1:3001"),
   text("onebot.token", "OneBot 令牌", "填了地址才会用到", "可留空", "InputPassword"),
   divider("提醒"),
@@ -36,6 +49,9 @@ const SCHEMAS = [
       promptProps: { content: "添加接收人", okText: "添加", rules: [{ required: true, message: "用户 ID 不能为空" }] },
     },
   },
+  text("notify.sct", "Server酱 SendKey", "Miao-Yunzai 只有一个 QQ，要用推送提醒；留空沿用 notice.yaml 里的", "可留空", "InputPassword"),
+  text("notify.iyuu", "IYUU 令牌", "留空沿用 notice.yaml 里的", "可留空", "InputPassword"),
+  text("notify.feishu_webhook", "飞书 Webhook", "飞书自定义机器人的地址；留空沿用 notice.yaml 里的", "可留空", "InputPassword"),
   text("notify.login_hint", "附加说明", "掉线提醒末尾附带的话。官方机器人可能拦截网址，建议不写链接", "请重新登录 QQ。"),
 ]
 const BY_FIELD = new Map(SCHEMAS.filter(s => s.field).map(s => [s.field, s]))
@@ -58,6 +74,14 @@ export function planUpdate(data = {}) {
     } else if (s.component === "Switch") v = v === true || v === "true"
     else if (s.component === "GTags") v = [...new Set([].concat(v ?? []).map(i => String(i).trim()).filter(Boolean))]
     else v = String(v ?? "").trim()
+    if (f === "monitor" && !["auto", "icqq", "onebot"].includes(v)) {
+      errors.push("检查方式只能选自动、icqq 或 OneBot")
+      continue
+    }
+    if (f === "notify.feishu_webhook" && v && !/^https:\/\/\S+$/i.test(v)) {
+      errors.push("飞书 Webhook 必须以 https:// 开头")
+      continue
+    }
     if (f === "onebot.url" && v && !/^wss?:\/\/\S+$/i.test(v)) {
       errors.push("OneBot 地址必须以 ws:// 或 wss:// 开头")
       continue
@@ -79,7 +103,7 @@ export function supportGuoba() {
       isV3: true,
       isV2: false,
       showInMenu: "auto",
-      description: "QQ 号登录失效时，由另一个账号私聊主人",
+      description: "QQ 号登录失效时，私聊或推送提醒主人",
       icon: "mdi:bell-alert-outline",
       iconColor: "#d9534f",
     },

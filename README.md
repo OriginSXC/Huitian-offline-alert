@@ -2,23 +2,27 @@
 
 # Huitian-offline-alert
 
-**TRSS-Yunzai** QQ 掉线提醒插件  
-**掉线私聊主人 · 重复提醒 · 恢复通知 · 锅巴面板**
+**TRSS-Yunzai / Miao-Yunzai** QQ 掉线提醒插件  
+**私聊或推送提醒 · 重复提醒 · 恢复通知 · 锅巴面板**
 
 [![license](https://img.shields.io/github/license/OriginSXC/Huitian-offline-alert)](./LICENSE)
 ![node](https://img.shields.io/badge/node-%3E%3D18-brightgreen)
 [![stars](https://img.shields.io/github/stars/OriginSXC/Huitian-offline-alert?style=flat)](https://github.com/OriginSXC/Huitian-offline-alert/stargazers)
 [![issues](https://img.shields.io/github/issues/OriginSXC/Huitian-offline-alert)](https://github.com/OriginSXC/Huitian-offline-alert/issues)
+[![gitee](https://img.shields.io/badge/Gitee-%E9%95%9C%E5%83%8F-C71D23?logo=gitee)](https://gitee.com/OriginSXC/Huitian-offline-alert)
 
-**GitHub**：<https://github.com/OriginSXC/Huitian-offline-alert>
+**GitHub**：<https://github.com/OriginSXC/Huitian-offline-alert> ｜ **Gitee 镜像**：<https://gitee.com/OriginSXC/Huitian-offline-alert>
 
 </div>
 
 ## 描述
 
-**Huitian-offline-alert** 会在 QQ 号掉线时，用云崽上的**另一个账号**（如 QQ 官方机器人）私聊提醒主人。
+**Huitian-offline-alert** 会在 QQ 号掉线时提醒主人，两种云崽都能用：
 
-QQ 登录失效后，云崽进程仍显示在线，日志里的推送也可能照常显示成功，往往过很久才被发现。本插件绕过云崽，直接问 OneBot 端 QQ 是否在线，结果更可靠。
+- **TRSS-Yunzai**：用云崽上的**另一个账号**（如 QQ 官方机器人）私聊你，也可以同时用推送。
+- **Miao-Yunzai**：监控 **icqq** 登录的 QQ。它只有这一个账号，掉线后没有别的账号能私聊你，所以用 **Server酱 / IYUU / 飞书** 推送。
+
+QQ 登录失效后，云崽进程往往仍在运行，过很久才会被发现。本插件直接检查 QQ 本身是否在线，不看云崽进程。
 
 提醒效果：
 
@@ -35,27 +39,27 @@ QQ 号 123456789 已恢复在线，共离线约 26 分钟。
 ## 功能一览
 
 - ✅ **掉线提醒**：连续离线满 5 分钟才提醒，重启和短暂断线不会误报
-- ✅ **说明原因**：区分没有登录、登录失效、接口没有响应、令牌不对、云崽没有连上
+- ✅ **说明原因**：OneBot 会区分没有登录、登录失效、接口没有响应、令牌不对、云崽没有连上；icqq 会附上 QQ 给出的下线原因
+- ✅ **多种提醒方式**：账号私聊、Server酱、IYUU、飞书可以同时用，有一个送达就算成功
 - ✅ **重复提醒**：一直没恢复时，每 6 小时再提醒一次
 - ✅ **恢复通知**：重新上线后告诉你一共离线了多久
 - ✅ **失败重试**：提醒没发出去时，每 10 分钟重试一次
-- ✅ **开箱即用**：用 napcat-adapter 和 QQ 官方机器人时，通常不用改配置
+- ✅ **开箱即用**：TRSS-Yunzai 用 napcat-adapter 加 QQ 官方机器人，或 Miao-Yunzai 已填过 `notice.yaml` 时，通常不用改配置
 - ✅ **锅巴面板**：全部配置可在 [锅巴](https://github.com/guoba-yunzai/guoba-plugin) 网页里改，保存即生效，无需重启
 
 ## 适用条件
 
-| 条件 | 说明 |
-|---|---|
-| 云崽 | TRSS-Yunzai |
-| 被监控的 QQ | 提供 **OneBot v11 正向 WebSocket** 接口，如 NapCat、Snowluma、LLOneBot |
-| 发提醒的账号 | 云崽上连着的**另一个账号**，推荐 [QQ 官方机器人](https://github.com/TimeRainStarSky/Yunzai-QQBot-Plugin) |
+| | TRSS-Yunzai | Miao-Yunzai |
+|---|---|---|
+| **被监控的 QQ** | 提供 **OneBot v11 正向 WebSocket** 接口，如 NapCat、Snowluma、LLOneBot | 用 **icqq** 登录的 QQ |
+| **怎么提醒** | 另一个账号私聊（推荐 [QQ 官方机器人](https://github.com/TimeRainStarSky/Yunzai-QQBot-Plugin)），或推送 | Server酱 / IYUU / 飞书推送 |
 
 ## 指令列表（仅主人）
 
 | 指令 | 简述 |
 |---|---|
-| `#掉线提醒状态` | 查看 QQ 是否在线、用哪个账号提醒、有几个接收人 |
-| `#掉线提醒测试` | 发一条测试私聊，确认配置正确 |
+| `#掉线提醒状态` | 查看 QQ 是否在线、用哪些方式提醒 |
+| `#掉线提醒测试` | 每种提醒方式各发一条测试消息，确认配置正确 |
 
 ---
 
@@ -64,7 +68,11 @@ QQ 号 123456789 已恢复在线，共离线约 26 分钟。
 在 **云崽根目录** 执行：
 
 ```bash
+# GitHub（海外推荐）
 git clone --depth=1 https://github.com/OriginSXC/Huitian-offline-alert.git ./plugins/Huitian-offline-alert
+
+# Gitee 镜像（国内推荐）
+git clone --depth=1 https://gitee.com/OriginSXC/Huitian-offline-alert.git ./plugins/Huitian-offline-alert
 ```
 
 ### 安装依赖
@@ -79,7 +87,7 @@ pnpm install --filter=huitian-offline-alert
 
 重启 Bot 后即可使用。首次启动会自动从 `config/default.yaml` 复制出 `config/config.yaml`。
 
-装好后建议先发 `#掉线提醒测试`，确认能收到私聊。
+装好后建议先发 `#掉线提醒测试`，确认能收到提醒。
 
 ---
 
@@ -107,21 +115,28 @@ check:
   repeat_hours: 6                   # 没恢复时每隔几小时再提醒，0 = 只提醒一次
   recover_notice: true              # 恢复在线后也发一条
 
-# 被监控的 QQ
+# 检查方式：auto 自动判断 / icqq（Miao-Yunzai）/ onebot
+monitor: auto
+
+# OneBot 接口，icqq 登录的不用填
 onebot:
   url: 'ws://127.0.0.1:3001'        # 留空则自动读取 napcat-adapter 的地址和令牌
   token: 'your-token'               # 填了 url 才会用到
 
-# 提醒发给谁
+# 怎么提醒，至少要有一种
 notify:
   bot: ''                           # 发提醒的账号；留空则自动用 QQ 官方机器人
   users: []                         # 接收人 ID；留空则发给该账号的主人
+  sct: ''                           # Server酱 SendKey
+  iyuu: ''                          # IYUU 令牌
+  feishu_webhook: ''                # 飞书自定义机器人 Webhook
   login_hint: '请重新登录 QQ。'     # 提醒末尾附带的话
 ```
 
 > **常见配置项说明**：
 > * **提醒账号**：`notify.bot` 不能填被监控的 QQ，它掉线后自己发不出消息
 > * **接收人**：`notify.users` 填该账号下的用户 ID；QQ 官方机器人用的是 openid，不是 QQ 号
+> * **推送**：`notify.sct` / `notify.iyuu` / `notify.feishu_webhook` 留空时，沿用 Miao-Yunzai 的 `config/config/notice.yaml`；飞书机器人开了关键词校验的话，请加上「掉线提醒」
 > * **附加说明**：`notify.login_hint` 可以写上你的登录方式；官方机器人可能拦截网址，建议不写链接
 
 ### 锅巴面板（可选）
@@ -134,13 +149,15 @@ notify:
 
 ## 常见问题
 
+* **提示「没有可用的提醒方式」**：Miao-Yunzai 至少要填一种推送。
 * **提示「没有可用的提醒账号」**：没找到已连接的 QQ 官方机器人。用其他平台的账号提醒时，请在 `notify.bot` 填写它的账号 ID。
 * **提示「账号没有主人」**：先给提醒账号设置主人，或在 `notify.users` 填写接收人。
+* **Miao-Yunzai 掉线时收到两次推送**：填了 `notice.yaml` 时，Miao-Yunzai 自己会在掉线瞬间推一次；本插件在满 5 分钟后再推，并负责重复提醒和恢复通知。只想收本插件的，把密钥从 `notice.yaml` 移到本插件的配置里。
 * **测试消息没发出去**：看云崽日志里 `[Huitian-offline-alert]` 开头的原因。QQ 官方机器人的私聊主动消息可能被用户关闭，或受平台限额影响。
-* **QQ 掉线了却没有提醒**：云崽自己停了，或者提醒账号也掉线时，发不出提醒。
+* **QQ 掉线了却没有提醒**：云崽自己停了，或者所有提醒方式都不可用时，发不出提醒。Miao-Yunzai 在登录失败时会直接退出进程，这种情况插件也无法运行。
 
 ## 免责声明
 
 * **开源性质**：Huitian-offline-alert 为永久免费项目，基于 **MIT License** 协议向公众开放。
 * **项目定位**：本项目主要面向 Yunzai-Bot 用户群体，旨在促进内部技术交流与学习。用户在使用过程中应严格遵守 MIT License 及当地法律法规。
-* **使用风险**：提醒依赖云崽、提醒账号和平台接口正常工作，不保证每次掉线都能送达。
+* **使用风险**：提醒依赖云崽、提醒账号、推送服务和平台接口正常工作，不保证每次掉线都能送达。

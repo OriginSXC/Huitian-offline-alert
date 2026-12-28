@@ -1,5 +1,5 @@
 import Config from "../config/config.js"
-import { probe } from "../model/probe.js"
+import { probe, watchIcqq } from "../model/probe.js"
 import { notify, target } from "../model/notify.js"
 
 const KEY = "Yz:Huitian-offline-alert:state"
@@ -28,7 +28,7 @@ export class HuitianOfflineAlert extends plugin {
   constructor() {
     super({
       name: "QQ掉线提醒",
-      dsc: "QQ 号掉线时由另一个账号私聊主人",
+      dsc: "QQ 号掉线时私聊或推送提醒主人",
       event: "message",
       priority: 500,
       rule: [
@@ -38,6 +38,11 @@ export class HuitianOfflineAlert extends plugin {
     })
     // 每分钟醒一次，真正的间隔由 check.interval_min 决定，所以改配置不用重排任务
     this.task = { name: "QQ掉线提醒", cron: "20 * * * * *", fnc: () => this.tick(), log: false }
+  }
+
+  /** 尽早开始记录 icqq 的掉线原因，不等第一次检查 */
+  init() {
+    watchIcqq()
   }
 
   async tick() {
@@ -53,7 +58,7 @@ export class HuitianOfflineAlert extends plugin {
     const c = Config.get("check")
     const { online, uin, why, unconfigured } = await probe()
     if (unconfigured) {
-      if (!warned) logger.warn("[Huitian-offline-alert] 没有配置 onebot.url，也没找到 napcat-adapter，掉线检查没有运行")
+      if (!warned) logger.warn("[Huitian-offline-alert] 没有找到可以检查的 QQ（icqq、napcat-adapter 或 onebot.url），掉线检查没有运行")
       warned = true
       return
     }
@@ -100,8 +105,9 @@ export class HuitianOfflineAlert extends plugin {
     const lines = [
       `掉线提醒：${Config.get("enable") === false ? "已关闭" : "已开启"}`,
       `QQ 号${uin || s.uin ? ` ${uin || s.uin}` : ""}：${online ? "在线" : `离线（${why}）`}`,
-      t.error ? `提醒账号：${t.error}` : `提醒账号：${t.id}，接收人 ${t.users.length} 个`,
+      `提醒方式：${t.error || t.names.join("、")}`,
     ]
+    if (t.warn) lines.push(`注意：${t.warn}`)
     if (!online && s.since) lines.push(`离线开始：${clock(s.since)}`)
     return e.reply(lines.join("\n"))
   }
@@ -111,6 +117,6 @@ export class HuitianOfflineAlert extends plugin {
     const t = target()
     if (t.error) return e.reply(`测试失败：${t.error}`)
     const ok = await notify("这是一条掉线提醒测试消息，收到说明配置正确。")
-    return e.reply(ok ? "测试消息已发出，请查看私聊。" : "测试消息没发出去，原因见云崽日志。")
+    return e.reply(ok ? "测试消息已发出，请查收。" : "测试消息没发出去，原因见云崽日志。")
   }
 }

@@ -1,27 +1,38 @@
-import fs from "node:fs"
-import path from "node:path"
 import WebSocket from "ws"
-import YAML from "yaml"
-import Config from "../config/config.js"
+import { endpoint, mode, uins } from "./bot.js"
 
 const TIMEOUT = 8000
-const NAPCAT_CFG = path.join(process.cwd(), "plugins/napcat-adapter/config/config/cfg.yaml")
+const HOOK = Symbol.for("Huitian-offline-alert.icqq")
 
-/** 被监控 QQ 的 OneBot 地址：优先用本插件配置，留空则读 napcat-adapter 的 */
-export function endpoint() {
-  const { url, token } = Config.get("onebot")
-  if (url) return { url, token }
-  if (!fs.existsSync(NAPCAT_CFG)) return null
-  const c = YAML.parse(fs.readFileSync(NAPCAT_CFG, "utf8")) || {}
-  return c.baseUrl ? { url: c.baseUrl, token: c.accessToken } : null
+/** 检查被监控的 QQ 是否在线 */
+export async function probe() {
+  const m = mode()
+  if (!m) return { online: false, unconfigured: true, why: "没有找到可以检查的 QQ" }
+  return m === "icqq" ? probeIcqq() : probeOnebot()
+}
+
+/** icqq 掉线时会给出具体原因（如在别处登录），记下来写进提醒 */
+export function watchIcqq() {
+  if (mode() !== "icqq" || Bot[HOOK]) return
+  Bot[HOOK] = { message: "" }
+  Bot.on("system.offline", e => { Bot[HOOK].message = String(e?.message || "").trim() })
+  Bot.on("system.online", () => { Bot[HOOK].message = "" })
+}
+
+function probeIcqq() {
+  watchIcqq()
+  const uin = Bot.uin
+  if (Bot.isOnline()) return { online: true, uin }
+  const message = Bot[HOOK]?.message.replace(/\s+/g, " ").replace(/[。.]+$/, "").slice(0, 100)
+  return { online: false, uin, why: message || "icqq 已断开" }
 }
 
 /**
  * 直接问 OneBot 端 QQ 在不在线。不看云崽里的账号状态，因为登录失效后云崽仍会显示在线。
  * 连不上、超时、令牌错误都算不在线。
- * @returns {Promise<{online: boolean, uin?: number|string, why?: string, unconfigured?: boolean}>}
+ * @returns {Promise<{online: boolean, uin?: number|string, why?: string}>}
  */
-export function probe() {
+function probeOnebot() {
   return new Promise(resolve => {
     let ws, timer
     const done = r => {
@@ -31,7 +42,6 @@ export function probe() {
     }
     try {
       const ep = endpoint()
-      if (!ep) return done({ online: false, unconfigured: true, why: "没有配置 OneBot 地址" })
       timer = setTimeout(() => done({ online: false, why: "OneBot 接口没有响应" }), TIMEOUT)
       ws = new WebSocket(ep.url, ep.token ? { headers: { Authorization: `Bearer ${ep.token}` } } : {})
       ws.on("unexpected-response", (_req, res) => done({
@@ -52,7 +62,7 @@ export function probe() {
         } else if (d.echo === "get_login_info") {
           const uin = d.data?.user_id
           // QQ 在线但云崽没接上，对群里来说一样是掉线
-          if (!Array.from(Bot.uin).map(String).includes(String(uin))) {
+          if (!uins().includes(String(uin))) {
             return done({ online: false, uin, why: "QQ 在线，但云崽没有连上" })
           }
           done({ online: true, uin })

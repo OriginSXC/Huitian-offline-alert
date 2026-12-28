@@ -12,13 +12,23 @@ check:
   repeat_hours: 6       # 一直没恢复时，每隔几小时再提醒一次；0 = 只提醒一次
   recover_notice: true  # 恢复在线后也发一条
 
-# 被监控的 QQ：OneBot v11 正向 WebSocket（NapCat / Snowluma / LLOneBot 等）
+# 被监控的 QQ 怎么检查：
+#   auto   自动判断（推荐）：填了 onebot.url 用 OneBot，否则 Miao-Yunzai 看 icqq，其余看 napcat-adapter
+#   icqq   Miao-Yunzai 用 icqq 登录的 QQ
+#   onebot OneBot v11 正向 WebSocket（NapCat / Snowluma / LLOneBot 等）
+monitor: auto
+
+# OneBot 接口（icqq 登录的不用填）
 onebot:
   url: ''               # 如 ws://127.0.0.1:3001；留空则自动读取 napcat-adapter 的地址和令牌
   token: ''             # 填了 url 才会用到
 
-# 提醒发给谁
+# 怎么提醒：账号私聊和下面三种推送可以同时用，至少要有一种
 notify:
   bot: ''               # 用哪个账号发；留空则自动用已连接的 QQ 官方机器人。不能填被监控的 QQ
   users: []             # 收提醒的用户 ID（官方机器人是 openid）；留空则发给该账号的主人
+  # Miao-Yunzai 只有一个 QQ，掉线后没有别的账号能私聊，要用推送。留空则沿用 config/config/notice.yaml 里的
+  sct: ''               # Server酱 SendKey（https://sct.ftqq.com/）
+  iyuu: ''              # IYUU 令牌（https://iyuu.cn/）
+  feishu_webhook: ''    # 飞书自定义机器人 Webhook
   login_hint: '请重新登录 QQ。'  # 提醒末尾附带的话。官方机器人可能拦截网址，建议不写链接
