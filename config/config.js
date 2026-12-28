@@ -3,7 +3,7 @@ import path from "path"
 import YAML from "yaml"
 import _ from "lodash"
 
-const pluginName = "Huitian-alert"
+const pluginName = "Huitian-offline-alert"
 const pluginPath = path.join(process.cwd(), "plugins", pluginName)
 const defPath    = path.join(pluginPath, "config", "default.yaml")
 const userPath   = path.join(pluginPath, "config", "config.yaml")

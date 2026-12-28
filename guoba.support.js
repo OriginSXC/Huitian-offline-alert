@@ -71,11 +71,11 @@ export function planUpdate(data = {}) {
 export function supportGuoba() {
   return {
     pluginInfo: {
-      name: "Huitian-alert",
+      name: "Huitian-offline-alert",
       title: "QQ 掉线提醒",
       author: "@OriginSXC",
       authorLink: "https://github.com/OriginSXC",
-      link: "https://github.com/OriginSXC/Huitian-alert",
+      link: "https://github.com/OriginSXC/Huitian-offline-alert",
       isV3: true,
       isV2: false,
       showInMenu: "auto",

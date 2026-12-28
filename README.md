@@ -1,4 +1,4 @@
-# Huitian-alert
+# Huitian-offline-alert
 
 TRSS-Yunzai 的 **QQ 掉线提醒**插件：QQ 号登录失效时，由另一个账号（如 QQ 官方机器人）私聊主人。
 
@@ -15,14 +15,14 @@ QQ 登录失效后，云崽进程仍显示在线，日志里的推送也可能�
 在云崽根目录执行，然后重启云崽：
 
 ```bash
-git clone --depth=1 https://github.com/OriginSXC/Huitian-alert.git ./plugins/Huitian-alert
+git clone --depth=1 https://github.com/OriginSXC/Huitian-offline-alert.git ./plugins/Huitian-offline-alert
 ```
 
 依赖 `ws`、`yaml`、`lodash` 云崽自带，一般不用另装。
 
 ## 配置
 
-首次启动会生成 `plugins/Huitian-alert/config/config.yaml`，也可以在锅巴面板里改。改完即时生效。
+首次启动会生成 `plugins/Huitian-offline-alert/config/config.yaml`，也可以在锅巴面板里改。改完即时生效。
 
 如果你用的是 napcat-adapter 加 QQ 官方机器人，并且已经给官方机器人设了主人，可以不改任何配置。
 

@@ -12,9 +12,9 @@ const { WebSocketServer } = require("ws")
 const modules = require.resolve("ws").replace(/([\\/]node_modules)[\\/].*$/, "$1")
 
 // 搭一个临时云崽目录
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "huitian-alert-"))
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "huitian-offline-alert-"))
 process.on("exit", () => fs.rmSync(root, { recursive: true, force: true }))
-const dir = path.join(root, "plugins/Huitian-alert")
+const dir = path.join(root, "plugins/Huitian-offline-alert")
 for (const f of ["index.js", "guoba.support.js", "package.json", "apps", "model"]) fs.cpSync(path.join(src, f), path.join(dir, f), { recursive: true })
 for (const f of ["config.js", "default.yaml"]) fs.cpSync(path.join(src, "config", f), path.join(dir, "config", f))
 fs.symlinkSync(modules, path.join(root, "node_modules"), "dir")
@@ -51,7 +51,7 @@ const official = {
 const { apps } = await import(pathToFileURL(path.join(dir, "index.js")).href)
 const { default: Config } = await import(pathToFileURL(path.join(dir, "config/config.js")).href)
 const { planUpdate } = await import(pathToFileURL(path.join(dir, "guoba.support.js")).href)
-const p = new apps.HuitianAlert()
+const p = new apps.HuitianOfflineAlert()
 const tick = async n => { while (n--) { await p.check(now); now += 120e3 } }
 const say = async fnc => { let r; await p[fnc]({ reply: m => { r = m } }); return r }
 const clean = fs.readFileSync(path.join(dir, "config/config.yaml"), "utf8")
@@ -80,7 +80,7 @@ await T("repeat_hours 为 0 只提醒一次", async () => { Config.update([[["ch
 await T("登录失效", async () => { mode = "kicked"; await tick(5); assert.match(sent[0][1], /登录已失效/) })
 await T("在线但云崽没连上", async () => { Bot.uin = ["official"]; await tick(5); assert.match(sent[0][1], /云崽没有连上/) })
 await T("令牌不对", async () => { Config.update([[["onebot", "url"], `ws://127.0.0.1:${PORT}`], [["onebot", "token"], "bad"]]); await tick(5); assert.match(sent[0][1], /令牌不对/) })
-await T("自填地址优先", async () => { fs.rmSync(napcat); Config.update([[["onebot", "url"], `ws://127.0.0.1:${PORT}`], [["onebot", "token"], "tk"]]); await tick(5); assert.equal(sent.length, 0); assert.equal(JSON.parse(store["Yz:Huitian-alert:state"]).uin, QQ) })
+await T("自填地址优先", async () => { fs.rmSync(napcat); Config.update([[["onebot", "url"], `ws://127.0.0.1:${PORT}`], [["onebot", "token"], "tk"]]); await tick(5); assert.equal(sent.length, 0); assert.equal(JSON.parse(store["Yz:Huitian-offline-alert:state"]).uin, QQ) })
 await T("没配置时不提醒，只警告一次", async () => { fs.rmSync(napcat); await tick(5); assert.equal(sent.length, 0); assert.equal(log.filter(l => l.startsWith("warn")).length, 1) })
 await T("发送失败隔 10 分钟重试", async () => { mode = "kicked"; sendOk = false; await tick(9); assert.equal(sent.length, 2); sendOk = true; await tick(4); assert.equal(sent.length, 2); await tick(6); assert.equal(sent.length, 3) })
 await T("恢复通知失败会重试，时长不变", async () => { mode = "kicked"; await tick(5); mode = "up"; sendOk = false; await tick(2); sendOk = true; await tick(8); assert.equal(sent.length, 3); assert.equal(sent[1][1], sent[2][1]) })

@@ -2,7 +2,7 @@ import Config from "../config/config.js"
 import { probe } from "../model/probe.js"
 import { notify, target } from "../model/notify.js"
 
-const KEY = "Yz:Huitian-alert:state"
+const KEY = "Yz:Huitian-offline-alert:state"
 const MIN = 60e3
 const RETRY = 10 * MIN // 提醒没发出去时，隔多久重试
 let lastCheck = 0
@@ -24,7 +24,7 @@ const load = async () => {
 }
 const save = s => redis.set(KEY, JSON.stringify(s))
 
-export class HuitianAlert extends plugin {
+export class HuitianOfflineAlert extends plugin {
   constructor() {
     super({
       name: "QQ掉线提醒",
@@ -53,7 +53,7 @@ export class HuitianAlert extends plugin {
     const c = Config.get("check")
     const { online, uin, why, unconfigured } = await probe()
     if (unconfigured) {
-      if (!warned) logger.warn("[Huitian-alert] 没有配置 onebot.url，也没找到 napcat-adapter，掉线检查没有运行")
+      if (!warned) logger.warn("[Huitian-offline-alert] 没有配置 onebot.url，也没找到 napcat-adapter，掉线检查没有运行")
       warned = true
       return
     }

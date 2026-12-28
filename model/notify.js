@@ -17,7 +17,7 @@ export function target() {
 export async function notify(text) {
   const t = target()
   if (t.error) {
-    logger.error(`[Huitian-alert] 提醒没发出去：${t.error}`)
+    logger.error(`[Huitian-offline-alert] 提醒没发出去：${t.error}`)
     return false
   }
   let ok = false
@@ -26,11 +26,11 @@ export async function notify(text) {
       const r = await Bot[t.id].pickFriend(user).sendMsg(text)
       const sent = Array.isArray(r?.message_id) ? r.message_id.length > 0 : !!r?.message_id
       if (sent) ok = true
-      else logger.error("[Huitian-alert] 提醒没发出去：适配器没有返回消息编号")
+      else logger.error("[Huitian-offline-alert] 提醒没发出去：适配器没有返回消息编号")
     } catch (err) {
-      logger.error(`[Huitian-alert] 提醒没发出去：${err?.message || err}`)
+      logger.error(`[Huitian-offline-alert] 提醒没发出去：${err?.message || err}`)
     }
   }
-  if (ok) logger.mark(`[Huitian-alert] 已私聊主人：${text.split("\n")[0]}`)
+  if (ok) logger.mark(`[Huitian-offline-alert] 已私聊主人：${text.split("\n")[0]}`)
   return ok
 }
