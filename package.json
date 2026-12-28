@@ -1,7 +1,7 @@
 {
   "name": "huitian-offline-alert",
-  "version": "1.1.0",
-  "description": "QQ 掉线提醒，支持 TRSS-Yunzai 和 Miao-Yunzai：QQ 号登录失效时，由另一个账号私聊，或通过 Server酱、IYUU、飞书提醒主人",
+  "version": "1.2.0",
+  "description": "掉线提醒，支持 TRSS-Yunzai 和 Miao-Yunzai：云崽上的账号掉线时，由另一个在线账号私聊，或通过 Server酱、IYUU、飞书提醒主人",
   "main": "index.js",
   "type": "module",
   "license": "MIT",

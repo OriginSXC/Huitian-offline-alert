@@ -16,7 +16,7 @@ const readYaml = file => {
 export const uins = () => [].concat(Bot.uin ?? []).map(String)
 
 /** 全局 Bot 本身就是 icqq 客户端（Miao-Yunzai），而不是 TRSS-Yunzai 的多账号容器 */
-const isIcqq = () => typeof Bot.isOnline === "function" && typeof Bot.terminate === "function"
+export const isIcqq = () => typeof Bot.isOnline === "function" && typeof Bot.terminate === "function"
 
 /** 被监控 QQ 的 OneBot 地址：优先用本插件配置，留空则读 napcat-adapter 的 */
 export function endpoint() {

@@ -1,38 +1,46 @@
 import cfg from "../../../lib/config/config.js"
 import Config from "../config/config.js"
-import { mode, pushKeys, uins } from "./bot.js"
+import { senders } from "./accounts.js"
+import { mode, pushKeys } from "./bot.js"
 
 const LABEL = { sct: "Server酱", iyuu: "IYUU", feishu_webhook: "飞书" }
 const TITLE = "QQ 掉线提醒"
 const TIMEOUT = 15e3
 
-/** 用哪个账号私聊、发给谁；没有可用账号时返回 error */
-function account() {
+/** 频道私信的 ID（qg_ 开头）不能主动发消息，自动取主人时跳过 */
+const masters = id => (cfg.master?.[id] || []).map(String).filter(i => !i.startsWith("qg_"))
+
+/**
+ * 按优先顺序列出能私聊主人的账号：先是 notify.bot，再是 QQ 官方机器人，最后是其他账号
+ * @param offline  已经掉线的账号 ID，不能用来发
+ */
+function accounts(offline) {
   const { bot, users } = Config.get("notify")
-  const id = String(bot || "") || uins().find(i => Bot[i]?.adapter?.id === "QQBot")
-  if (!id) return { error: "没有可用的提醒账号，请在 notify.bot 填写" }
-  if (mode() === "icqq" && id === String(Bot.uin)) return { error: "notify.bot 不能填被监控的 QQ，它掉线后发不出消息" }
-  if (!Bot[id]) return { error: `提醒账号 ${id} 没有连接` }
-  // 频道私信的 ID（qg_ 开头）不能主动发消息，自动取主人时跳过
-  const list = (users?.length ? users : (cfg.master?.[id] || []).filter(i => !String(i).startsWith("qg_"))).map(String)
-  if (!list.length) return { error: `账号 ${id} 没有主人，请在 notify.users 填写接收人` }
-  return { id, users: list }
+  const chosen = String(bot || "")
+  const auto = senders(offline)
+  // notify.users 只对首选账号有效，换成别的账号时 ID 对不上，要发给那个账号自己的主人
+  const first = chosen || auto.find(id => Bot[id].adapter?.id === "QQBot")
+  const usersOf = id => (id === first && users?.length ? users.map(String) : masters(id))
+  let warn = ""
+  if (chosen && offline.has(chosen)) warn = `提醒账号 ${chosen} 自己掉线时发不出提醒，请换一个账号`
+  else if (chosen && !Bot[chosen]) warn = `提醒账号 ${chosen} 没有连接`
+  else if (chosen && !usersOf(chosen).length) warn = `账号 ${chosen} 没有主人，请在 notify.users 填写接收人`
+  const ids = [...new Set([...(chosen && !warn ? [chosen] : []), ...auto])]
+  return { warn, list: ids.map(id => ({ id, users: usersOf(id) })).filter(a => a.users.length) }
 }
 
 /** 汇总可用的提醒方式：账号私聊 + 推送渠道；一个都没有时返回 error */
-export function target() {
+export function target(offline = new Set()) {
   const push = Object.entries(pushKeys()).filter(([, key]) => key)
-  const acc = account()
-  // 只用推送渠道时，没有提醒账号不算错；但明确填了 notify.bot 却用不了，要说出来
-  const warn = acc.error && Config.get("notify").bot ? acc.error : ""
-  if (acc.error && !push.length) {
-    return { error: mode() === "icqq" ? "没有可用的提醒方式，请填写 Server酱、IYUU 或飞书推送" : acc.error }
+  const { list, warn } = accounts(offline)
+  if (!list.length && !push.length) {
+    return { error: warn || (mode() === "icqq" ? "没有可用的提醒方式，请填写 Server酱、IYUU 或飞书推送" : "没有可用的提醒账号，请给另一个账号设置主人，或填写推送") }
   }
   const names = [
-    ...(acc.error ? [] : [`账号 ${acc.id} 私聊 ${acc.users.length} 人`]),
+    ...(list.length ? [`账号 ${list[0].id} 私聊 ${list[0].users.length} 人`] : []),
     ...push.map(([k]) => LABEL[k]),
   ]
-  return { account: acc.error ? null : acc, push, names, warn }
+  return { accounts: list, push, names, warn }
 }
 
 /** 部分适配器发送失败不抛异常，要看有没有 message_id */
@@ -77,18 +85,21 @@ async function sendPush([kind, key], text) {
   return false
 }
 
-/** 所有提醒方式都发一遍，至少一个送出就算成功 */
-export async function notify(text) {
-  const t = target()
+/** 依次换账号，直到有一个发出去 */
+async function sendAccounts(list, text) {
+  for (const a of list) if (await sendPrivate(a, text)) return true
+  return false
+}
+
+/** 账号私聊和推送同时发，至少一个送出就算成功 */
+export async function notify(text, offline) {
+  const t = target(offline)
   if (t.error) {
     logger.error(`[Huitian-offline-alert] 提醒没发出去：${t.error}`)
     return false
   }
   if (t.warn) logger.warn(`[Huitian-offline-alert] ${t.warn}`)
-  const results = await Promise.all([
-    ...(t.account ? [sendPrivate(t.account, text)] : []),
-    ...t.push.map(p => sendPush(p, text)),
-  ])
+  const results = await Promise.all([sendAccounts(t.accounts, text), ...t.push.map(p => sendPush(p, text))])
   const ok = results.some(Boolean)
   if (ok) logger.mark(`[Huitian-offline-alert] 已提醒主人：${text.split("\n")[0]}`)
   return ok

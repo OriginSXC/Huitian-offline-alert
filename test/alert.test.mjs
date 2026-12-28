@@ -20,7 +20,7 @@ for (const f of ["index.js", "guoba.support.js", "package.json", "apps", "model"
 for (const f of ["config.js", "default.yaml"]) fs.cpSync(path.join(src, "config", f), path.join(dir, "config", f))
 fs.symlinkSync(modules, path.join(root, "node_modules"), "dir")
 fs.mkdirSync(path.join(root, "lib/config"), { recursive: true })
-fs.writeFileSync(path.join(root, "lib/config/config.js"), 'export default { master: { official: ["qg_1", "owner"] } }\n')
+fs.writeFileSync(path.join(root, "lib/config/config.js"), 'export default { master: { official: ["qg_1", "owner"], 111: ["qq-owner"], 222: ["qq-owner2"], kook: ["k-owner"] } }\n')
 fs.writeFileSync(path.join(root, "package.json"), '{"type":"module"}')
 process.chdir(root)
 
@@ -54,7 +54,7 @@ const { default: Config } = await import(pathToFileURL(path.join(dir, "config/co
 const { planUpdate } = await import(pathToFileURL(path.join(dir, "guoba.support.js")).href)
 const p = new apps.HuitianOfflineAlert()
 const tick = async n => { while (n--) { await p.check(now); now += 120e3 } }
-const say = async fnc => { let r; await p[fnc]({ reply: m => { r = m } }); return r }
+const say = async (fnc, msg = "") => { let r; await p[fnc]({ msg, reply: m => { r = m } }); return r }
 const clean = fs.readFileSync(path.join(dir, "config/config.yaml"), "utf8")
 
 let count = 0
@@ -82,14 +82,14 @@ await T("登录失效", async () => { mode = "kicked"; await tick(5); assert.mat
 await T("在线但云崽没连上", async () => { Bot.uin = ["official"]; await tick(5); assert.match(sent[0][1], /云崽没有连上/) })
 await T("令牌不对", async () => { Config.update([[["onebot", "url"], `ws://127.0.0.1:${PORT}`], [["onebot", "token"], "bad"]]); await tick(5); assert.match(sent[0][1], /令牌不对/) })
 await T("自填地址优先", async () => { fs.rmSync(napcat); Config.update([[["onebot", "url"], `ws://127.0.0.1:${PORT}`], [["onebot", "token"], "tk"]]); await tick(5); assert.equal(sent.length, 0); assert.equal(JSON.parse(store["Yz:Huitian-offline-alert:state"]).uin, QQ) })
-await T("没配置时不提醒，只警告一次", async () => { fs.rmSync(napcat); await tick(5); assert.equal(sent.length, 0); assert.equal(log.filter(l => l.startsWith("warn")).length, 1) })
+await T("没配置时不提醒，只警告一次", async () => { fs.rmSync(napcat); Config.update([[["accounts", "enable"], false]]); await tick(5); assert.equal(sent.length, 0); assert.equal(log.filter(l => l.startsWith("warn")).length, 1) })
 await T("发送失败隔 10 分钟重试", async () => { mode = "kicked"; sendOk = false; await tick(9); assert.equal(sent.length, 2); sendOk = true; await tick(4); assert.equal(sent.length, 2); await tick(6); assert.equal(sent.length, 3) })
 await T("恢复通知失败会重试，时长不变", async () => { mode = "kicked"; await tick(5); mode = "up"; sendOk = false; await tick(2); sendOk = true; await tick(8); assert.equal(sent.length, 3); assert.equal(sent[1][1], sent[2][1]) })
 await T("关闭恢复通知", async () => { Config.update([[["check", "recover_notice"], false]]); mode = "kicked"; await tick(5); mode = "up"; await tick(3); assert.equal(sent.length, 1) })
 await T("云崽停过后重新计时", async () => { mode = "kicked"; await tick(1); now += 3600e3; await tick(2); assert.equal(sent.length, 0) })
 await T("指定账号和多个接收人", async () => { Bot.other = official; Config.update([[["notify", "bot"], "other"], [["notify", "users"], ["a", "b"]]]); await say("test"); assert.deepEqual(sent.map(i => i[0]), ["a", "b"]) })
 await T("指令", async () => {
-  assert.match(await say("status"), /QQ 号 111：在线\n提醒方式：账号 official 私聊 1 人/)
+  assert.match(await say("status"), /QQ 号 111：在线\nQQ 官方机器人 official：在线\n提醒方式：账号 official 私聊 1 人/)
   assert.match(await say("test"), /已发出/); sendOk = false; assert.match(await say("test"), /没发出去/)
   Bot.uin = [QQ]; assert.match(await say("test"), /没有可用的提醒账号/)
   assert.ok(p.rule.every(r => r.permission === "master"))
@@ -162,7 +162,7 @@ await M("icqq：自己填的密钥优先；推送失败会重试且日志不带�
 await M("icqq：没有推送渠道时说明原因，掉线的 QQ 不能当提醒账号", "sct:\n", async () => {
   assert.match(await say("test"), /请填写 Server酱、IYUU 或飞书/)
   Config.update([[["notify", "bot"], String(QQ)], [["notify", "users"], ["1"]], [["notify", "sct"], "k"]])
-  assert.match(await say("status"), /提醒方式：Server酱\n注意：notify\.bot 不能填被监控的 QQ/)
+  assert.match(await say("status"), /提醒方式：Server酱\n注意：提醒账号 111 自己掉线时发不出提醒/)
 })
 await M("icqq：skip_login 不误报；强制方式不匹配时不检查", "sct: k\n", async bot => {
   bot.uin = 88888; bot.online = false; await tick(9); assert.equal(calls.length, 0)
@@ -175,6 +175,80 @@ await T("TRSS：推送和私聊同时用，提醒账号掉线时仍能推送", a
   assert.match(await say("status"), /提醒方式：账号 official 私聊 1 人、Server酱/)
   Bot.uin = [QQ]; delete Bot.official; assert.match(await say("test"), /已发出/); assert.equal(calls.length, 2)
   assert.equal(planUpdate({ monitor: "x", "notify.feishu_webhook": "http://x" }).errors.length, 2)
+})
+
+/* ---------------- TRSS-Yunzai 上的其他账号 ---------------- */
+const make = (id, adapter, extra = {}) => ({ adapter, pickFriend: to => ({ sendMsg: async t => { sent.push([to, t, id]); return { message_id: sendOk ? 1 : undefined } } }), ...extra })
+const accounts = () => JSON.parse(store["Yz:Huitian-offline-alert:accounts"] || "{}")
+const N = (name, f) => T(name, async () => {
+  calls = []; const ws = { readyState: 1 }
+  Bot[QQ] = make(QQ, "OneBotv11") // napcat-adapter 的账号，adapter 是字符串
+  Bot.official = make("official", { id: "QQBot", name: "QQBot" }, { sdk: { sessionManager: { receiver: { handler: { ws } } } } })
+  await f(ws)
+})
+
+await N("官方机器人掉线：改用 QQ 号私聊它的主人，恢复后换回来", async ws => {
+  await tick(1); assert.deepEqual(Object.keys(accounts()), ["official"])
+  ws.readyState = 3; await tick(5); assert.equal(sent.length, 1)
+  assert.deepEqual([sent[0][0], sent[0][2]], ["qq-owner", QQ])
+  assert.match(sent[0][1], /^QQ 官方机器人 official 掉线了，从 .*原因：和平台的连接已断开。$/s); assert.doesNotMatch(sent[0][1], /重新登录 QQ/)
+  ws.readyState = 1; await tick(2); assert.equal(sent.length, 2); assert.equal(sent[1][2], "official"); assert.match(sent[1][1], /官方机器人 official 已恢复在线/)
+})
+await N("原版 QQBot-Plugin 的连接位置也能识别，短暂重连不提醒", async () => {
+  const ws = { readyState: 3 }; Bot.official.sdk = { ws }; await tick(2); ws.readyState = 1; await tick(4); assert.equal(sent.length, 0)
+  ws.readyState = 2; await tick(5); assert.equal(sent.length, 1)
+})
+await N("改版 QQBot-Plugin 主动断开后没有 ws，也能识别", async () => {
+  const receiver = { isClosed: false, handler: { ws: { readyState: 1 } } }; Bot.official.sdk = { sessionManager: { receiver } }; await tick(2)
+  receiver.isClosed = true; delete receiver.handler.ws; await tick(5); assert.equal(sent.length, 1); receiver.isClosed = false; await tick(1); assert.equal(sent.length, 2)
+})
+await N("webhook 模式没有连接可查，只看账号在不在", async () => { Bot.official.sdk = { sessionManager: { receiver: { handler: {} } } }; await tick(6); assert.equal(sent.length, 0) })
+const reverse = send => make("222", { id: "QQ", name: "OneBotv11" }, { sendApi: send, ws: { readyState: 1 } })
+await N("反向 WebSocket：登录失效、不支持 get_status、断开连接", async () => {
+  let reply2 = async () => ({ data: { online: true } }); Bot[222] = reverse(a => { assert.equal(a, "get_status"); return reply2() }); Bot.uin.push(222)
+  await tick(6); assert.equal(sent.length, 0)
+  reply2 = async () => { throw new Error("不支持的 API") }; await tick(6); assert.equal(sent.length, 0)
+  reply2 = async () => ({ data: { online: false } }); await tick(5); assert.equal(sent.length, 1)
+  assert.equal(sent[0][2], "official"); assert.match(sent[0][1], /^QQ 号 222 掉线了.*QQ 登录已失效.*请重新登录 QQ。$/s)
+  reply2 = async () => ({ data: { online: true } }); await tick(1); assert.match(sent[1][1], /QQ 号 222 已恢复/)
+  Bot.uin.pop(); delete Bot[222]; await tick(5); assert.equal(sent.length, 3)
+  assert.match(sent[2][1], /^QQ 号 222 掉线了.*没有连上云崽.*#掉线提醒移除 222$/s)
+})
+await N("移除账号：没连的才能移除，重连后恢复监控", async () => {
+  Bot[222] = reverse(async () => ({})); Bot.uin.push(222); await tick(1)
+  assert.match(await say("remove", "#掉线提醒移除 222"), /还连着云崽/)
+  Bot.uin.pop(); delete Bot[222]; await tick(1)
+  assert.match(await say("status"), /QQ 号 222：离线（没有连上云崽），从 /)
+  assert.match(await say("remove", "#掉线提醒移除 222"), /已移除 222/); await tick(9); assert.equal(sent.length, 0); assert.equal(accounts()[222], undefined)
+  assert.match(await say("remove", "#掉线提醒移除 999"), /没有在监控/)
+  Bot[222] = reverse(async () => ({})); Bot.uin.push(222); await tick(1); assert.ok(accounts()[222])
+})
+await N("提醒期间被移除的账号不会又写回来", async () => {
+  Bot[222] = reverse(async () => ({})); Bot.uin.push(222); await tick(1); Bot.uin.pop(); delete Bot[222]; await tick(3)
+  Bot.official.pickFriend = () => ({ sendMsg: async () => { sent.push(1); await say("remove", "#掉线提醒移除 222"); return { message_id: 1 } } })
+  await tick(1); assert.equal(sent.length, 1); assert.equal(accounts()[222], undefined)
+})
+await N("多个账号同时掉线合并成一条", async ws => {
+  Bot.kook = make("kook", { id: "KOOK", name: "KOOK" }); Bot.uin.push("kook"); await tick(1)
+  mode = "kicked"; ws.readyState = 3; await tick(5); assert.equal(sent.length, 1); assert.equal(sent[0][2], "kook"); assert.equal(sent[0][0], "k-owner")
+  assert.match(sent[0][1], /^QQ 号 111 掉线了[\s\S]*\n\nQQ 官方机器人 official 掉线了/)
+})
+await N("KOOK 的连接断开能识别", async () => {
+  const websocket = { Socket: { readyState: 1 } }; Bot.kook = make("kook", { id: "KOOK", name: "KOOK" }, { sdk: { websocket } }); Bot.uin.push("kook")
+  await tick(3); assert.equal(sent.length, 0); websocket.Socket.readyState = 3; await tick(5); assert.equal(sent.length, 1); assert.match(sent[0][1], /^KOOK 账号 kook 掉线了/)
+})
+await N("首选账号发不出去时换下一个", async () => {
+  Bot.kook = make("kook", { id: "KOOK", name: "KOOK" }); Bot.uin.push("kook")
+  Bot.official.pickFriend = () => ({ sendMsg: async () => ({ message_id: [] }) }); mode = "kicked"; await tick(5); assert.equal(sent.length, 1); assert.equal(sent[0][2], "kook")
+})
+await N("不监控：主 QQ 不重复、标准输入和早柚核心、ignore、总开关", async () => {
+  Bot.stdin = make("stdin", { id: "stdin", name: "标准输入" }); Bot.core = make("core", { id: "GSUIDCore", name: "早柚核心" }); Bot.uin.push("stdin", "core")
+  await tick(1); assert.deepEqual(Object.keys(accounts()), ["official"])
+  Config.update([[["accounts", "ignore"], ["official"]]]); await tick(1); assert.deepEqual(accounts(), {})
+  Config.update([[["accounts", "ignore"], []], [["accounts", "enable"], false]]); await tick(1); assert.deepEqual(accounts(), {})
+})
+await N("状态会说明首选账号掉线时改用谁", async () => { await tick(1); assert.match(await say("status"), /QQ 号 111：在线\nQQ 官方机器人 official：在线\n提醒方式：账号 official 私聊 1 人\nofficial 掉线时改用：账号 111 私聊 1 人/)
+  Bot.uin.pop(); delete Bot.official; store = {}; assert.match(await say("status"), /提醒方式：账号 111 私聊 1 人\n注意：QQ 号 111 自己掉线时，没有别的方式能提醒你/)
 })
 globalThis.fetch = realFetch
 console.log(`全部通过：${count} 项`)

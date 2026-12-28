@@ -23,10 +23,15 @@ onebot:
   url: ''               # 如 ws://127.0.0.1:3001；留空则自动读取 napcat-adapter 的地址和令牌
   token: ''             # 填了 url 才会用到
 
+# TRSS-Yunzai 上的其他账号（QQ 官方机器人、反向 WebSocket 的 QQ、KOOK 等），连过云崽就会自动监控
+accounts:
+  enable: true
+  ignore: []            # 不想监控的账号 ID
+
 # 怎么提醒：账号私聊和下面三种推送可以同时用，至少要有一种
 notify:
-  bot: ''               # 用哪个账号发；留空则自动用已连接的 QQ 官方机器人。不能填被监控的 QQ
-  users: []             # 收提醒的用户 ID（官方机器人是 openid）；留空则发给该账号的主人
+  bot: ''               # 用哪个账号发；留空自动选，QQ 官方机器人优先；它掉线时会换成其他在线账号
+  users: []             # 收提醒的用户 ID（官方机器人是 openid）；只对上面的账号有效；留空则发给账号的主人
   # Miao-Yunzai 只有一个 QQ，掉线后没有别的账号能私聊，要用推送。留空则沿用 config/config/notice.yaml 里的
   sct: ''               # Server酱 SendKey（https://sct.ftqq.com/）
   iyuu: ''              # IYUU 令牌（https://iyuu.cn/）
